@@ -2,7 +2,7 @@
 // Feed page with CreatePost, PostCards, filter chips, and infinite scroll pagination.
 
 import React, { useState, useEffect, useRef } from "react";
-import { Container, Skeleton, Box, Typography, Button, IconButton } from "@mui/material";
+import { Container, Skeleton, Box, Typography, Button } from "@mui/material";
 import { Add as AddIcon } from "@mui/icons-material";
 import API from "../api/axios";
 import Navbar from "../components/Navbar";
@@ -22,13 +22,13 @@ const Feed = () => {
     try {
       const res = await API.get(`/posts?page=${pageNum}&limit=10&sort=${sortBy}`);
       const newPosts = res.data.data || [];
-      
+
       if (pageNum === 1) {
         setPosts(newPosts);
       } else {
         setPosts(prev => [...prev, ...newPosts]);
       }
-      
+
       setHasMore(newPosts.length === 10);
     } catch (err) {
       console.error(err);
@@ -47,16 +47,16 @@ const Feed = () => {
   // Infinite scroll observer
   const lastPostRef = (node) => {
     if (loading || !hasMore) return;
-    
+
     if (observer.current) observer.current.disconnect();
-    
+
     observer.current = new IntersectionObserver((entries) => {
       if (entries[0].isIntersecting) {
         setPage(prev => prev + 1);
         fetchPosts(page + 1);
       }
     }, { threshold: 0.5 });
-    
+
     if (node) observer.current.observe(node);
   };
 

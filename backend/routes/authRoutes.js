@@ -4,6 +4,7 @@
 const express = require("express");
 const router = express.Router();
 
+const auth = require("../middleware/auth");
 const authController = require("../controllers/authController");
 
 // @route   POST /api/auth/signup
@@ -16,6 +17,6 @@ router.post("/login", authController.login);
 
 // @route   GET /api/auth/me
 // @access  Private
-router.get("/me", authController.getMe);
+router.get("/me", auth, authController.getMe);
 
 module.exports = router;

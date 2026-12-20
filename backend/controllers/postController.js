@@ -13,42 +13,44 @@ exports.getPosts = async (req, res, next) => {
     const limit = parseInt(req.query.limit) || 10;
     const sort = req.query.sort || "latest";
 
-    // Calculate skip value
-    const skip = (page - 1) * limit;
+    // Build aggregation pipeline
+    const sortMap = {
+      latest: { createdAt: -1 },
+      liked: { likes: -1 },
+      commented: { comments: -1 },
+    };
 
-    // Build query based on sort option
-    let sortOption = { createdAt: -1 }; // latest default
+    const sortOption = sortMap[sort] || { createdAt: -1 };
 
-    if (sort === "liked") {
-      sortOption = { likes: -1 };
-    } else if (sort === "commented") {
-      sortOption = { comments: -1 };
-    }
+    // Aggregation pipeline to sort by array size and add counts
+    const pipeline = [
+      { $addFields: {
+        likesCount: { $size: { $ifNull: ["$likes", []] } },
+        commentsCount: { $size: { $ifNull: ["$comments", []] } },
+      }},
+      { $sort: { ...sortOption, createdAt: -1, _id: -1 } },
+      { $skip: (page - 1) * limit },
+      { $limit: limit },
+    ];
 
-    // Get total count for pagination
-    const total = await Post.countDocuments();
+    // Get total count using aggregation count
+    const countPipeline = [
+      { $addFields: {
+        likesCount: { $size: { $ifNull: ["$likes", []] } },
+        commentsCount: { $size: { $ifNull: ["$comments", []] } },
+      } },
+    ];
+    const total = await Post.aggregate(countPipeline).then(results => results.length);
 
-    // Get posts with sort, skip, limit
-    const posts = await Post.find()
-      .sort(sortOption)
-      .skip(skip)
-      .limit(limit);
-
-    // Get total pages
     const totalPages = Math.ceil(total / limit);
     const hasMore = page < totalPages;
 
-    // Add likesCount and commentsCount to each post
-    const postsWithCounts = posts.map((post) => {
-      const postObj = post.toObject();
-      postObj.likesCount = postObj.likes ? postObj.likes.length : 0;
-      postObj.commentsCount = postObj.comments ? postObj.comments.length : 0;
-      return postObj;
-    });
+    // Get posts with sort, skip, limit
+    const posts = await Post.aggregate(pipeline);
 
     res.status(200).json({
       success: true,
-      data: postsWithCounts,
+      data: posts,
       page,
       totalPages,
       hasMore,

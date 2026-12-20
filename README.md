@@ -96,7 +96,7 @@ frontend/
 
 ### Prerequisites
 - Node.js 18+ installed
-- MongoDB installed and running
+- MongoDB (local or Atlas with IP whitelisting)
 
 ### Backend Setup
 ```bash
@@ -104,9 +104,11 @@ cd backend
 npm install
 # Copy .env.example to .env and configure:
 cp .env.example .env
-# Set your MongoDB connection string and secrets
+# The .env now uses local MongoDB by default:
+# MONGO_URI=mongodb://localhost:27017/socialpost
 npm start  # Production mode
 # or npm run dev  # Development mode (nodemon)
+# Backend runs on port 5000
 ```
 
 ### Frontend Setup
@@ -115,7 +117,20 @@ cd frontend
 npm install
 # Copy .env.example to .env and set VITE_API_URL
 cp .env.example .env
-npm run dev  # Development server
+# VITE_API_URL=http://localhost:5000/api (default)
+npm run dev  # Development server (Vite, port 5173)
+# Frontend runs on port 5173
+```
+
+### Build Production
+```bash
+# Frontend production build
+cd frontend
+npm run build  # Creates dist/ folder
+
+# Backend production mode
+cd backend
+npm start
 ```
 
 ## 🔧 Environment Variables
