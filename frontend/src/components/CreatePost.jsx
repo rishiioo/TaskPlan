@@ -1,5 +1,5 @@
 // src/components/CreatePost.jsx
-// CreatePost component: allows adding text and an image, with client-side compression to base64.
+// CreatePost component: allows adding text and an image with client-side compression.
 
 import React, { useState } from "react";
 import {
@@ -16,42 +16,26 @@ import {
 } from "@mui/material";
 import { Image as ImageIcon, Send as SendIcon, Close as CloseIcon } from "@mui/icons-material";
 import API from "../api/axios";
+import { compressImage } from "../utils/helpers";
 
 const CreatePost = ({ onPostCreated }) => {
   const [text, setText] = useState("");
-  const [image, setImage] = useState(null); // base64 string
+  const [image, setImage] = useState(null);
   const [loading, setLoading] = useState(false);
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
 
-  // Compress image to base64 (JPEG 70%, max 800px)
   const handleImageUpload = (e) => {
     const file = e.target.files[0];
     if (!file) return;
-
-    const reader = new FileReader();
-    reader.readAsDataURL(file);
-    reader.onload = (event) => {
-      const img = new Image();
-      img.src = event.target.result;
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        let { width, height } = img;
-        if (width > 800) {
-          height *= 800 / width;
-          width = 800;
-        }
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        ctx.drawImage(img, 0, 0, width, height);
-        setImage(canvas.toDataURL("image/jpeg", 0.7));
-      };
-    };
+    compressImage(file, (base64) => {
+      setImage(base64);
+    });
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (e) => {
+    e.preventDefault();
     if (!text.trim() && !image) {
-      setSnackbar({ open: true, message: "Add text or image to post", severity: "error" });
+      setSnackbar({ open: true, message: "Please add text or an image to post", severity: "error" });
       return;
     }
 
@@ -60,10 +44,14 @@ const CreatePost = ({ onPostCreated }) => {
       await API.post("/posts", { text, image });
       setText("");
       setImage(null);
-      setSnackbar({ open: true, message: "Post created successfully!", severity: "success" });
-      onPostCreated();
+      setSnackbar({ open: true, message: "Post published successfully!", severity: "success" });
+      if (onPostCreated) onPostCreated();
     } catch (err) {
-      setSnackbar({ open: true, message: "Failed to post", severity: "error" });
+      setSnackbar({
+        open: true,
+        message: err.response?.data?.error || "Failed to create post. Please try again.",
+        severity: "error",
+      });
     } finally {
       setLoading(false);
     }
@@ -72,27 +60,55 @@ const CreatePost = ({ onPostCreated }) => {
   return (
     <Card sx={{ mb: 3 }}>
       <CardContent>
-        <Typography variant="h6" sx={{ mb: 2 }}>Create Post</Typography>
-        <TextField
-          placeholder="What's on your mind?"
-          multiline rows={3} fullWidth value={text} onChange={(e) => setText(e.target.value)}
-          sx={{ mb: 2 }}
-        />
-        {image && (
-          <Box sx={{ position: "relative", mb: 2, display: "inline-block" }}>
-            <img src={image} alt="preview" style={{ maxHeight: 200, borderRadius: 8 }} />
-            <IconButton onClick={() => setImage(null)} sx={{ position: "absolute", top: 0, right: 0, bgcolor: "rgba(0,0,0,0.5)" }}><CloseIcon /></IconButton>
+        <Typography variant="h6" sx={{ mb: 2, color: "white" }}>Create Post</Typography>
+        <form onSubmit={handleSubmit}>
+          <TextField
+            placeholder="What's on your mind?"
+            multiline
+            rows={3}
+            fullWidth
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            sx={{ mb: 2 }}
+          />
+          {image && (
+            <Box sx={{ position: "relative", mb: 2, display: "inline-block" }}>
+              <Box
+                component="img"
+                src={image}
+                alt="preview"
+                sx={{ maxHeight: 200, maxWidth: "100%", borderRadius: 2 }}
+              />
+              <IconButton
+                onClick={() => setImage(null)}
+                sx={{ position: "absolute", top: 8, right: 8, bgcolor: "rgba(0,0,0,0.6)" }}
+                size="small"
+              >
+                <CloseIcon fontSize="small" />
+              </IconButton>
+            </Box>
+          )}
+          <Box display="flex" justifyContent="space-between" alignItems="center">
+            <IconButton color="primary" component="label" sx={{ "&:hover": { bgcolor: "rgba(47,128,237,0.1)" } }}>
+              <ImageIcon />
+              <input type="file" hidden accept="image/*" onChange={handleImageUpload} />
+            </IconButton>
+            <Button
+              type="submit"
+              variant="contained"
+              disabled={loading}
+              endIcon={loading ? <CircularProgress size={20} color="inherit" /> : <SendIcon />}
+              sx={{ bgcolor: "#2F80ED", px: 3 }}
+            >
+              Post
+            </Button>
           </Box>
-        )}
-        <Box display="flex" justifyContent="space-between" alignItems="center">
-          <IconButton component="label" color="primary"><ImageIcon /><input type="file" hidden accept="image/*" onChange={handleImageUpload} /></IconButton>
-          <Button variant="contained" endIcon={loading ? <CircularProgress size={20} color="inherit" /> : <SendIcon />} onClick={handleSubmit} disabled={loading}>
-            Post
-          </Button>
-        </Box>
+        </form>
       </CardContent>
-      <Snackbar open={snackbar.open} autoHideDuration={3000} onClose={() => setSnackbar({ ...snackbar, open: false })}>
-        <Alert severity={snackbar.severity}>{snackbar.message}</Alert>
+      <Snackbar open={snackbar.open} autoHideDuration={4000} onClose={() => setSnackbar({ ...snackbar, open: false })}>
+        <Alert severity={snackbar.severity} sx={{ width: "100%" }}>
+          {snackbar.message}
+        </Alert>
       </Snackbar>
     </Card>
   );
